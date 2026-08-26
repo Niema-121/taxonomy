@@ -79,7 +79,7 @@ pnpm dev
 Ranges after the language highlight specific lines, and `/word/` highlights a
 token everywhere it appears.
 
-```ts {2-3} /toc/
+```ts {2-3} /result/
 export async function getTableOfContents(content: string) {
   const result = await remark().use(getToc).process(content)
   return result.data
