@@ -1,0 +1,114 @@
+---
+title: Markdown Rendering and Syntax Highlighting
+description: How posts are authored in MDX, highlighted with Shiki and navigated with a table of contents.
+image: /images/blog/blog-post-1.jpg
+date: "2023-05-14"
+authors:
+  - shadcn
+---
+
+<Callout>
+  Every post in this blog is an MDX file in `content/blog`. Contentlayer turns
+  it into typed data at build time, so rendering a post is just rendering a
+  React component.
+</Callout>
+
+## Authoring in MDX
+
+A post is plain Markdown with the option to drop in React components. All of the
+usual Markdown constructs work:
+
+- **bold**, _italic_ and `inline code`
+- [links](https://nextjs.org)
+- nested lists
+
+  1. ordered items
+  2. with sub-items
+
+> Blockquotes are styled through the shared MDX components, so they look the same
+> in the docs, the guides and the blog.
+
+### Tables
+
+GitHub-flavored Markdown is enabled via `remark-gfm`, which means tables and
+task lists are available too.
+
+| Feature          | Plugin                     |
+| ---------------- | -------------------------- |
+| Slugged headings | `rehype-slug`              |
+| Heading anchors  | `rehype-autolink-headings` |
+| Highlighted code | `rehype-pretty-code`       |
+
+## Syntax highlighting
+
+Code blocks are highlighted at build time by `rehype-pretty-code`, which uses
+Shiki. Nothing ships to the browser: the output is plain HTML with inline
+colors, so highlighting works in server components and never blocks hydration.
+
+```tsx title="app/(marketing)/blog/[...slug]/page.tsx"
+export default async function PostPage({ params }: PostPageProps) {
+  const post = await getPostFromParams(params)
+
+  if (!post) {
+    notFound()
+  }
+
+  const toc = await getTableOfContents(post.body.raw)
+
+  return <Mdx code={post.body.code} />
+}
+```
+
+Add a language after the fence to switch grammars:
+
+```bash
+pnpm install
+pnpm dev
+```
+
+```json
+{
+  "contentlayer": "^0.3.1",
+  "rehype-pretty-code": "^0.9.5",
+  "shiki": "^0.11.1"
+}
+```
+
+### Highlighting lines and words
+
+Ranges after the language highlight specific lines, and `/word/` highlights a
+token everywhere it appears.
+
+```ts {2-3} /result/
+export async function getTableOfContents(content: string) {
+  const result = await remark().use(getToc).process(content)
+  return result.data
+}
+```
+
+## Table of contents
+
+The table of contents on the right is built from the raw Markdown, not from the
+DOM. `getTableOfContents` runs the post body through `remark` and
+`mdast-util-toc`, producing a nested tree of headings and their anchors.
+
+```ts
+const toc = await getTableOfContents(post.body.raw)
+```
+
+### Active heading tracking
+
+`DashboardTableOfContents` observes every heading with an `IntersectionObserver`
+and highlights the entry closest to the top of the viewport, so the sidebar stays
+in sync while you scroll.
+
+### Depth
+
+Only `h2` and `h3` headings are rendered in the sidebar. Deeper headings still
+get anchors, they are just left out of the tree to keep the list readable on long
+posts.
+
+## Wrapping up
+
+Markdown rendering, highlighting and navigation are three small pieces that
+compose: Contentlayer for data, Shiki for colors, and remark for structure.
